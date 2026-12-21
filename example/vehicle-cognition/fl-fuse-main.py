@@ -42,7 +42,7 @@ def single_run(epochs, dataset_portion, save_root="./log"):
 
     trainer = simulator.FLTimeStepTrainer(epochs, config, train_dataset_list, test_dataset, debug=False,
                                           save_root=save_root)
-    trainer.run_fl(merge=False)
+    trainer.run_fl(merge=True)
 
 
 def single_run_without_augment(epochs, dataset_portion, save_root="./log"):

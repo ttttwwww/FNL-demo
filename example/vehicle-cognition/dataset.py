@@ -12,12 +12,12 @@ from collections import defaultdict
 
 
 class VehicleDatasetBase(Dataset):
-    def __init__(self, root, data_types: [str]):
+    def __init__(self, root, data_types: [str], *, class_order=None):
         self.root = root
         self.data_types = data_types
         self.data_path = []
         self.labels = []
-        self.classes = sorted(entry.name for entry in os.scandir(root) if entry.is_dir())
+        self.classes = class_order or sorted(entry.name for entry in os.scandir(root) if entry.is_dir())
         self.classes_to_idx = {cls_name: idx for idx, cls_name in enumerate(self.classes)}
         self._load_filepath()
 
@@ -62,10 +62,12 @@ class VehicleAudioDataset(VehicleDatasetBase):
     DURATION = 2  # 音频截取事件长度，单位s
     """trans audio data into featuremap [frame_number,channel_number]"""
 
-    def __init__(self, root, data_types=None):
+    def __init__(self, root, data_types=None, *, fusion=False):
         if data_types is None:
             data_types = [".wav"]
-        super(VehicleAudioDataset, self).__init__(root, data_types)
+        # Match the image order: ambulance, car, firetruck.
+        order = ["ambulance", "traffic", "firetruck"] if fusion else None
+        super(VehicleAudioDataset, self).__init__(root, data_types, class_order=order)
         print("audio dataset loaded")
         [self.frame_number, self.channel_number] = self.get_featuremap_shape()
 
@@ -170,9 +172,9 @@ def get_default_multimodal_dataset():
     img_feature_root = os.path.join(current_dir, "vehicle/img-vgg-feature")
     audio_root = os.path.join(current_dir, "vehicle/sound")
     feature_path = os.path.join(img_feature_root, "features.csv")
-    label_path = os.path.join(audio_root, "labels.csv")
+    label_path = os.path.join(img_feature_root, "labels.csv")
     img_dataset = VehicleImgFeatureDataset(feature_path,label_path)
-    audio_dataset = VehicleAudioDataset(audio_root)
+    audio_dataset = VehicleAudioDataset(audio_root, fusion=True)
     fuse_dataset = VehicleFuseDataset(img_dataset, audio_dataset)
     return fuse_dataset
 
@@ -192,8 +194,8 @@ def get_augmented_multimodal_dataset():
     current_dir = os.path.dirname(__file__)
     train_audio_root = os.path.join(current_dir, "vehicle-aug/sound/train")
     test_audio_root = os.path.join(current_dir, "vehicle-aug/sound/test")
-    train_audio_dataset = VehicleAudioDataset(train_audio_root)
-    test_audio_dataset = VehicleAudioDataset(test_audio_root)
+    train_audio_dataset = VehicleAudioDataset(train_audio_root, fusion=True)
+    test_audio_dataset = VehicleAudioDataset(test_audio_root, fusion=True)
     train_fuse_dataset = VehicleFuseAugmentedDataset(train_feature_dataset, train_audio_dataset,augment_times=10)
     test_fuse_dataset = VehicleFuseDataset(test_feature_dataset, test_audio_dataset)
     return train_fuse_dataset, test_fuse_dataset
@@ -218,7 +220,7 @@ def get_uneven_fl_dataset(label_size, seed=42):
     feature_path = os.path.join(img_feature_root, "features.csv")
     label_path = os.path.join(img_feature_root, "labels.csv")
     img_dataset = VehicleImgFeatureDataset(feature_path,label_path)
-    audio_dataset = VehicleAudioDataset(audio_root)
+    audio_dataset = VehicleAudioDataset(audio_root, fusion=True)
     fuse_dataset = VehicleFuseDataset(img_dataset, audio_dataset)
     label_to_indices = defaultdict(list)
     sample_per_label = defaultdict(int)
@@ -258,8 +260,8 @@ def get_uneven_fl_augment_dataset(label_size, seed=42):
     train_feature_dataset,test_feature_dataset = get_augmented_img_feature_dataset()
     train_audio_root = os.path.join(current_dir, "vehicle-aug/sound/train")
     test_audio_root = os.path.join(current_dir, "vehicle-aug/sound/test")
-    train_audio_dataset = VehicleAudioDataset(train_audio_root)
-    test_audio_dataset = VehicleAudioDataset(test_audio_root)
+    train_audio_dataset = VehicleAudioDataset(train_audio_root, fusion=True)
+    test_audio_dataset = VehicleAudioDataset(test_audio_root, fusion=True)
     train_fuse_dataset = VehicleFuseAugmentedDataset(train_feature_dataset, train_audio_dataset)
     test_fuse_dataset = VehicleFuseDataset(test_feature_dataset, test_audio_dataset)
     label_to_indices = defaultdict(list)
